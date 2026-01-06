@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Chat Chaos</title>
+
+<script src="https://unpkg.com/tmi.js@1.8.5/dist/tmi.min.js"></script>
+
+<style>
+body {
+    margin: 0;
+    background: transparent;
+    font-family: Arial, sans-serif;
+    color: white;
+}
+
+#gameBox {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    width: 340px;
+    background: rgba(0,0,0,0.7);
+    border-radius: 10px;
+    padding: 12px;
+}
+
+#category {
+    font-size: 18px;
+    font-weight: bold;
+}
+
+#timer {
+    font-size: 14px;
+    opacity: 0.85;
+}
+
+#winner {
+    margin-top: 8px;
+    color: #00ffcc;
+}
+</style>
+</head>
+
+<body>
+
+<div id="gameBox">
+    <div id="category">Overlay Loaded</div>
+    <div id="timer">Waiting for chat…</div>
+    <div id="winner"></div>
+</div>
+
+<script>
+const CHANNEL = "mngaming87"; // lowercase only
+
+const categories = [
+    "Animals",
+    "Horror Games",
+    "Horror Movies",
+    "Foods",
+    "Things That Are Scary",
+    "Things You Scream At"
+];
+
+let submissions = {};
+let timeLeft = 30;
+let gameRunning = false;
+let interval = null;
+
+/* 🔒 FORCE ANONYMOUS CONNECTION (THIS FIXES 99% OF ISSUES) */
+const client = new tmi.Client({
+    connection: { secure: true, reconnect: true },
+    identity: {
+        username: "justinfan12345",
+        password: "oauth:fake"
+    },
+    channels: [CHANNEL]
+});
+
+client.connect();
+
+/* 🔥 PROOF CHAT IS BEING READ */
+client.on("message", (channel, tags, message, self) => {
+    if (self) return;
+
+    document.getElementById("timer").textContent =
+        `Chat: ${tags.username} → ${message}`;
+
+    const msg = message.trim().toLowerCase();
+
+    // TEMP: allow ANYONE to start so we know it works
+    if (msg === "!start" && !gameRunning) {
+        startRound();
+        return;
+    }
+
+    if (!gameRunning) return;
+
+    if (!submissions[tags.username] && msg.length <= 20 && !msg.startsWith("!")) {
+        submissions[tags.username] = message.trim();
+    }
+});
+
+function startRound() {
+    gameRunning = true;
+    submissions = {};
+    timeLeft = 30;
+
+    const category = categories[Math.floor(Math.random() * categories.length)];
+    document.getElementById("category").textContent =
+        "Category: " + category;
+    document.getElementById("winner").textContent = "";
+
+    clearInterval(interval);
+
+    interval = setInterval(() => {
+        document.getElementById("timer").textContent =
+            "Time left: " + timeLeft + "s";
+        timeLeft--;
+
+        if (timeLeft < 0) {
+            clearInterval(interval);
+            pickWinner();
+        }
+    }, 1000);
+}
+
+function pickWinner() {
+    const entries = Object.entries(submissions);
+
+    if (entries.length === 0) {
+        document.getElementById("winner").textContent = "No entries 😭";
+    } else {
+        const [user, word] =
+            entries[Math.floor(Math.random() * entries.length)];
+        document.getElementById("winner").textContent =
+            `Winner: ${user} – "${word}"`;
+    }
+
+    setTimeout(startRound, 8000);
+}
+</script>
+
+</body>
+</html>
